@@ -20,8 +20,9 @@ def db_conn(tmp_path, monkeypatch):
     db_file = tmp_path / "test.db"
     monkeypatch.setenv("WAREHOUSE_DB_PATH", str(db_file))
 
-    # Re-import config path after env override
-    from warehouse.config import get_db_path
+    from warehouse.config import get_db_path, reset_settings
+
+    reset_settings()
 
     conn = sqlite3.connect(get_db_path())
     conn.row_factory = sqlite3.Row
