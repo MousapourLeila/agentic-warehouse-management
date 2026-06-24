@@ -1,0 +1,22 @@
+services:
+  orchestrator:
+    build: .
+    stdin_open: true
+    tty: true
+    environment:
+      LLM_PROVIDER: mock
+      WAREHOUSE_DB_PATH: /app/data/warehouse.db
+    volumes:
+      - ./data:/app/data
+      - ./examples/orchestrator:/app/examples/orchestrator
+
+  local-llm:
+    profiles: ["local"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python services/local_llm/server.py
+    ports:
+      - "8001:8001"
+    environment:
+      OLLAMA_URL: http://host.docker.internal:11434/api/chat

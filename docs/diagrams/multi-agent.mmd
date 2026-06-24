@@ -1,0 +1,29 @@
+sequenceDiagram
+    actor U as User
+    participant O as Orchestrator
+    participant T as Triage
+    participant I as Inventory
+    participant F as Fulfillment
+    participant R as Reporting
+    participant M as MCP Server
+
+    U->>O: Natural language request
+    O->>T: Classify intent & workflow
+    T-->>O: intent, workflow, confidence
+
+    alt restock_low_stock
+        O->>I: Low-stock analysis
+        I->>M: get_low_stock_report
+        O->>F: Create restock orders
+        F->>M: create_order
+    else operations_report
+        O->>R: Generate report
+        R->>M: get_warehouse_summary
+    else rebalance_inventory
+        O->>I: Rebalance plan
+        I->>M: transfer_stock
+        O->>R: Before/after report
+    end
+
+    O->>O: Aggregate (LLM summary)
+    O-->>U: Final answer

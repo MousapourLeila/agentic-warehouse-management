@@ -1,0 +1,11 @@
+id: "05"
+name: Process pending orders
+category: multi_step
+request: "Process all pending orders by creating shipments from warehouses with sufficient stock."
+expected_tools:
+  - record_shipment
+  - check_inventory
+expected_behavior: Attempts fulfillment for pending orders with inventory checks.
+expected_status: pass
+optimal_tool_calls: 4
+expects_error_recovery: false

@@ -1,0 +1,11 @@
+id: "10"
+name: Product search by category
+category: happy_path
+request: "List all electronics products and their stock levels."
+expected_tools:
+  - search_products
+  - check_inventory
+expected_behavior: Finds electronics products and reports inventory.
+expected_status: pass
+optimal_tool_calls: 3
+expects_error_recovery: false

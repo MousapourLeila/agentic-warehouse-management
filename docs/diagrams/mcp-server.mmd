@@ -1,0 +1,7 @@
+graph LR
+    Client[MCP Client] -->|stdio| Server[MCP Server]
+    Server --> Validator[Pydantic Schemas]
+    Validator --> Handler[Service Layer]
+    Handler --> DB[(SQLite)]
+    Handler -->|envelope response| Server
+    Server -->|result / error| Client

@@ -1,0 +1,10 @@
+id: "12"
+name: Invalid order status
+category: error_case
+request: "Update order 1 to status 'shipped_invalid'."
+expected_tools:
+  - update_order_status
+expected_behavior: Rejects invalid status enum with structured error.
+expected_status: error_handled
+optimal_tool_calls: 1
+expects_error_recovery: true

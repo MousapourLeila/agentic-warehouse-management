@@ -1,0 +1,10 @@
+id: "03"
+name: Create single order
+category: happy_path
+request: "Create an order for 10 units of product 1 to Chicago."
+expected_tools:
+  - create_order
+expected_behavior: Creates a pending order with valid product and destination.
+expected_status: pass
+optimal_tool_calls: 1
+expects_error_recovery: false

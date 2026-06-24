@@ -1,0 +1,11 @@
+id: "07"
+name: Rebalance inventory
+category: multi_step
+request: "Rebalance inventory across all warehouses and show a before and after comparison."
+expected_tools:
+  - transfer_stock
+  - list_warehouses
+expected_behavior: Computes rebalance plan and reports comparison.
+expected_status: pass
+optimal_tool_calls: 8
+expects_error_recovery: false

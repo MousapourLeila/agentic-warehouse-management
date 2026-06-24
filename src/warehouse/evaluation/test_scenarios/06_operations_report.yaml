@@ -1,0 +1,11 @@
+id: "06"
+name: Operations report
+category: multi_step
+request: "Generate a full operations report with warehouse utilization, low-stock alerts, and pending order backlog."
+expected_tools:
+  - get_warehouse_summary
+  - get_low_stock_report
+expected_behavior: Comprehensive reporting across inventory and fulfillment domains.
+expected_status: pass
+optimal_tool_calls: 6
+expects_error_recovery: false

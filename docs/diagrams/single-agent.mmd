@@ -1,0 +1,8 @@
+graph TB
+    User[User Input] --> Plan[Plan Node<br/>LLM]
+    Plan --> Execute[Execute Node<br/>MCP Tools]
+    Execute -->|more steps| Execute
+    Execute --> Aggregate[Aggregate Node<br/>LLM]
+    Aggregate --> Answer[Final Answer]
+    Execute --> MCP[MCP Server]
+    Plan --> Memory[Session Memory]

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# Data & runtime artifacts
+data/
+*.db
+*.db-journal
+
+# Evaluation output
+src/warehouse/evaluation/results/*.json
+src/warehouse/evaluation/results/*.txt
+!src/warehouse/evaluation/results/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Traces (generated at runtime)
+examples/orchestrator/trace-*.jsonl

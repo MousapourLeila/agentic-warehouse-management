@@ -1,0 +1,11 @@
+id: "02"
+name: Warehouse utilization report
+category: happy_path
+request: "Give me a utilization report for all warehouses."
+expected_tools:
+  - list_warehouses
+  - get_warehouse_summary
+expected_behavior: Reports capacity utilization per warehouse.
+expected_status: pass
+optimal_tool_calls: 5
+expects_error_recovery: false

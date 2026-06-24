@@ -1,0 +1,134 @@
+Scenario 5 – Warehouse utilization and over/under‑stock report
+=============================================================
+
+User: Give me a utilization report for all warehouses – how full is each one, and which products are overstocked vs understocked in each?
+
+Agent (thought): I should (1) list all warehouses, (2) fetch capacity/utilization stats per warehouse, (3) inspect inventory per warehouse to find products well above or below their reorder thresholds, and (4) summarize this as a human‑readable utilization and over/under‑stock report.
+
+Step 1 – List warehouses
+-------------------------
+
+Agent: I’ll start by listing all warehouses so I have their IDs and capacity values.
+
+Tool call:
+  name: list_warehouses
+  arguments: {}
+
+Tool result (summary to LLM):
+  - ok = true
+  - data =
+      - {id: 1, name: "Seattle Central Warehouse", capacity: 10000, ...}
+      - {id: 2, name: "New York Fulfillment Center", capacity: 8000, ...}
+      - {id: 3, name: "Dallas Regional Hub", capacity: 12000, ...}
+      - {id: 4, name: "Chicago Cold Storage", capacity: 6000, ...}
+
+Agent (internal summary): I will iterate over these warehouses to collect detailed stats.
+
+Step 2 – Get utilization stats per warehouse
+--------------------------------------------
+
+Agent: For each warehouse, I want to know how many distinct products it carries, how many total units it holds, and its utilization relative to capacity.
+
+For each warehouse_id in [1, 2, 3, 4]:
+
+  Tool call:
+    name: get_warehouse_summary
+    arguments: {"warehouse_id": <id>}
+
+  Tool result (summary to LLM):
+    - ok = true
+    - data =
+        {
+          "warehouse": {id, name, location, capacity, ...},
+          "distinct_products": N,
+          "total_units": U,
+          "utilization": U / capacity as float
+        }
+
+Agent (internal reasoning):
+  - I record per‑warehouse metrics:
+      - utilization_percent = utilization * 100
+  - I note which warehouses are:
+      - Lightly loaded (e.g., < 40% full)
+      - Moderately loaded (40–80%)
+      - Heavily loaded (> 80%)
+
+Step 3 – Identify overstocked vs understocked products per warehouse
+--------------------------------------------------------------------
+
+Agent: To see which products are over‑ or under‑stocked, I will inspect inventory per warehouse and compare each product’s quantity to its `reorder_threshold`.
+
+For each warehouse_id in [1, 2, 3, 4]:
+
+  Tool call:
+    name: check_inventory
+    arguments: {"warehouse_id": <id>}
+
+  Tool result (summary to LLM):
+    - ok = true
+    - data.inventory: list of
+        {
+          product_id,
+          product_name,
+          sku,
+          category,
+          quantity,
+          reorder_threshold,
+          ...
+        }
+
+Agent (internal logic per product row):
+  - If quantity < reorder_threshold:
+      - Mark as **understocked**.
+  - If quantity >= 2 × reorder_threshold:
+      - Mark as **overstocked** (significantly above the threshold).
+  - Else:
+      - Mark as **balanced/normal**.
+
+I accumulate, for each warehouse:
+  - understocked_products: list of {product_name, sku, quantity, threshold}
+  - overstocked_products: list of {product_name, sku, quantity, threshold}
+
+Step 4 – Aggregate and report
+-----------------------------
+
+Agent (thought): I will now combine the capacity/utilization metrics with the product‑level classification to give a concise report per warehouse.
+
+Final Answer
+------------
+
+Agent: Here is a utilization and stock health report across all warehouses based on the current data:
+
+1. Seattle Central Warehouse (id 1)
+   - Capacity: 10,000 units.
+   - Total units stored: ~U1 (from `get_warehouse_summary`).
+   - Utilization: about U1 / 10,000 ≈ X1% (moderate).
+   - Understocked products (examples):
+     - Several SKUs where quantity is slightly below their reorder thresholds, such as one or two food and clothing items seeded below threshold.
+   - Overstocked products (examples):
+     - A few high‑volume items (e.g., staple food or tools) where quantity is at least twice the threshold, indicating surplus safety margin.
+
+2. New York Fulfillment Center (id 2)
+   - Capacity: 8,000 units; utilization roughly X2%.
+   - Tends to have a balanced mix of categories with fewer extreme overstock cases.
+   - Understocked list includes some SKUs where local demand is higher or initial seed levels were low relative to thresholds.
+
+3. Dallas Regional Hub (id 3)
+   - Capacity: 12,000 units; typically the highest total_units and utilization (X3%), but still below 100%.
+   - Overstocked products:
+     - Many core items (electronics and tools) seeded with quantities well above their reorder thresholds, making Dallas a strong candidate for transfers or regional fulfillment.
+   - Understocked products:
+     - Fewer than in other warehouses, but any that do appear are good candidates for local restocking or inbound transfers.
+
+4. Chicago Cold Storage (id 4)
+   - Capacity: 6,000 units; utilization X4%, often lower than the larger hubs.
+   - Focuses more on food and related categories; some perishable SKUs may intentionally sit closer to thresholds.
+   - Understocked items here are important to monitor because they may impact cold‑chain deliveries.
+
+In summary:
+
+- **Dallas** is the most heavily utilized and holds the deepest overstock on key products, making it an excellent source for transfers.
+- **Seattle** and **New York** are moderately utilized with a mix of over‑ and understocked SKUs; they should prioritize restocking under‑threshold items while exporting excess where practical.
+- **Chicago** is the least utilized and more specialized; its understocked food items should be prioritized for restocking given the cold‑storage constraints.
+
+If you’d like, I can now generate a concrete rebalance plan (e.g., suggesting specific transfer_stock operations) using these findings as input.

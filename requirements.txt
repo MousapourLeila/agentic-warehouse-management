@@ -1,0 +1,2 @@
+# Convenience requirements file (see pyproject.toml for canonical deps)
+-e ".[dev]"

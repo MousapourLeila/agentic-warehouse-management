@@ -1,0 +1,47 @@
+graph TB
+    subgraph Clients
+        User[User / API Client]
+        CLI_Agent[warehouse-agent CLI]
+        CLI_Orch[warehouse-orchestrator CLI]
+        Eval[warehouse-eval Harness]
+    end
+
+    subgraph Intelligence
+        LLM[LLM Provider<br/>Gemini / OpenAI / Local / Mock]
+        Agent[Single Agent<br/>Plan → Execute → Aggregate]
+        Orch[Multi-Agent Orchestrator<br/>LangGraph StateGraph]
+        Triage[Triage Agent]
+        Inv[Inventory Agent]
+        Ful[Fulfillment Agent]
+        Rep[Reporting Agent]
+    end
+
+    subgraph DataLayer
+        MCPClient[MCP Client<br/>stdio transport]
+        MCPServer[MCP Server<br/>FastMCP + 10 tools]
+        DB[(SQLite<br/>warehouse.db)]
+    end
+
+    User --> CLI_Agent
+    User --> CLI_Orch
+    Eval --> CLI_Orch
+
+    CLI_Agent --> Agent
+    CLI_Orch --> Orch
+
+    Agent --> LLM
+    Orch --> LLM
+    Triage --> LLM
+
+    Orch --> Triage
+    Orch --> Inv
+    Orch --> Ful
+    Orch --> Rep
+
+    Agent --> MCPClient
+    Inv --> MCPClient
+    Ful --> MCPClient
+    Rep --> MCPClient
+
+    MCPClient -->|stdio| MCPServer
+    MCPServer --> DB

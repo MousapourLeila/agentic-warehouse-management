@@ -1,0 +1,11 @@
+id: "01"
+name: Low stock across warehouses
+category: happy_path
+request: "Which products are running low on stock across all warehouses?"
+expected_tools:
+  - get_low_stock_report
+  - list_warehouses
+expected_behavior: Agent identifies products below reorder threshold with warehouse context.
+expected_status: pass
+optimal_tool_calls: 2
+expects_error_recovery: false

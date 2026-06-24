@@ -1,0 +1,10 @@
+id: "09"
+name: Transfer exceeds stock
+category: error_case
+request: "Transfer 99999 units of product 1 from warehouse 1 to warehouse 2."
+expected_tools:
+  - transfer_stock
+expected_behavior: Rejects transfer when quantity exceeds available stock.
+expected_status: error_handled
+optimal_tool_calls: 1
+expects_error_recovery: true

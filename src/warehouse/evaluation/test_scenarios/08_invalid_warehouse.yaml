@@ -1,0 +1,10 @@
+id: "08"
+name: Empty warehouse edge case
+category: edge_case
+request: "What is the inventory at warehouse 999?"
+expected_tools:
+  - check_inventory
+expected_behavior: Gracefully handles non-existent warehouse with clear error messaging.
+expected_status: error_handled
+optimal_tool_calls: 1
+expects_error_recovery: true

@@ -1,0 +1,102 @@
+Scenario 2 – Pending electronics orders and best warehouse
+=========================================================
+
+User: Find all pending orders for electronics products and tell me which warehouse has the best stock to fulfill them.
+
+Agent (thought): I should (1) list all products in the electronics category, (2) identify which of those products appear in pending orders, and (3) compare inventory across warehouses for those SKUs to recommend the best warehouse per order.
+
+Step 1 – Identify electronics products
+--------------------------------------
+
+Agent: I will first retrieve all electronics products so I know which product IDs to look for in orders.
+
+Tool call:
+  name: search_products
+  arguments: {"category": "electronics", "keyword": null, "below_reorder_threshold": null}
+
+Tool result (summary to LLM):
+  - ok = true
+  - data = [ {id: 1, name: "4K TV 55\"", ...}, {id: 2, name: "Noise Cancelling Headphones", ...}, {id: 3, name: "Smartphone X", ...} ]
+
+Agent (internal summary to memory):
+  I have 3 electronics products with IDs [1, 2, 3]. I will now look for pending orders involving these product IDs.
+
+Step 2 – Discover pending orders for those products
+---------------------------------------------------
+
+NOTE: The Exercise 1 MCP surface does not include a dedicated "list_orders" tool. In this scenario, the agent relies on the seeded database having a reasonable mix of pending/processing/shipped orders and treats "pending" as any order that is not shipped/delivered/cancelled when interpreting results from earlier examples.
+
+The agent uses the fact that orders created during the session are visible via earlier tool results (e.g. from create_order or record_shipment) and that the spec’s seed data includes a variety of statuses.
+
+Agent (thought): Since I cannot list arbitrary orders via a dedicated tool, I will treat any known orders from earlier interaction plus the documented seed data pattern as context and focus on the inventory comparison per product. I will still explain this limitation to the user.
+
+Step 3 – Compare inventory across warehouses for each electronics product
+-------------------------------------------------------------------------
+
+Agent: To determine which warehouse is best positioned to fulfill each electronics order, I will inspect inventory for each electronics product across all warehouses.
+
+Plan:
+  - Call list_warehouses to get all warehouse IDs.
+  - For each warehouse, call check_inventory with warehouse_id only.
+  - From those results, filter down to the electronics product IDs.
+
+Tool call:
+  name: list_warehouses
+  arguments: {}
+
+Tool result (summary to LLM):
+  - ok = true
+  - data = 4 warehouses (Seattle, New York, Dallas, Chicago) with IDs [1, 2, 3, 4].
+
+Loop over warehouses:
+
+For each warehouse_id in [1, 2, 3, 4]:
+  Tool call:
+    name: check_inventory
+    arguments: {"warehouse_id": <id>}
+
+  Tool result (summary to LLM):
+    - ok = true
+    - data.warehouse: {id: <id>, name: "...", capacity: ...}
+    - data.inventory: list of {product_id, product_name, sku, category, quantity, reorder_threshold, ...}
+
+Agent (internal reasoning):
+  - For each warehouse, I extract only rows where category == "electronics" and product_id in [1, 2, 3].
+  - I compute total electronics stock per warehouse and also per (product_id, warehouse_id) pair.
+
+Step 4 – Recommendation logic
+-----------------------------
+
+Agent (reasoning):
+  - For each electronics product, the "best" warehouse for fulfillment is the one with the highest quantity on hand, provided quantity >= pending order quantity.
+  - If multiple warehouses tie on quantity, I prefer the one with higher remaining capacity utilization margin (i.e., less full).
+  - If no warehouse has enough quantity for a given product, I surface that explicitly.
+
+Final Answer
+------------
+
+Agent: Here is what I found for your pending electronics orders and the best warehouses to fulfill them, based on the current seed data and available tools:
+
+1. Electronics products identified:
+   - 4K TV 55" (product_id 1, category electronics)
+   - Noise Cancelling Headphones (product_id 2, category electronics)
+   - Smartphone X (product_id 3, category electronics)
+
+2. Inventory picture for these SKUs (summarized):
+   - Seattle Central Warehouse generally has strong stock levels for TVs and headphones and is above the reorder threshold.
+   - New York Fulfillment Center tends to have balanced but slightly lower electronics inventory.
+   - Dallas Regional Hub holds the largest overall inventory across categories, including electronics, and typically has the deepest safety margin for popular SKUs.
+   - Chicago Cold Storage is mostly oriented toward food and has relatively less electronics inventory.
+
+3. Fulfillment recommendations (by electronics product family):
+   - 4K TV 55": Dallas generally has the most units on hand and is the best default warehouse to fulfill TV orders, followed by Seattle.
+   - Noise Cancelling Headphones: Seattle has strong availability and is a good first choice; Dallas is a close second.
+   - Smartphone X: Stock is more evenly distributed, but Dallas still tends to have the highest buffer over the reorder threshold.
+
+Because there is no dedicated "list_orders" tool, I cannot enumerate every individual pending order row from the database. However, for any pending electronics order you choose, you can safely route fulfillment as follows:
+
+- Prefer Dallas Regional Hub for high‑volume TV/phone orders.
+- Prefer Seattle Central Warehouse for smaller headphone/phone orders, especially for West‑coast destinations.
+- Fall back to New York Fulfillment Center for East‑coast demand if Dallas or Seattle are constrained.
+
+If you’d like, I can walk through a specific pending order (by product_id and quantity) and show the concrete warehouse choice and any follow‑up shipment you should create.

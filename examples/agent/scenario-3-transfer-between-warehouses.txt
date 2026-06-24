@@ -1,0 +1,122 @@
+Scenario 3 – Transfer 50 units from most-stocked to least‑stocked warehouse
+==========================================================================
+
+User: Transfer 50 units of product 1 from the warehouse with the most stock to the one with the least.
+
+Agent (thought): I need to (1) find all warehouses, (2) inspect inventory for product 1 across warehouses, (3) identify the max‑stock and min‑stock warehouses, (4) confirm that the max‑stock warehouse has at least 50 units available, and (5) call transfer_stock with those IDs and quantity 50. I will then summarize the before/after view.
+
+Step 1 – Enumerate warehouses
+-----------------------------
+
+Agent: First, I will list all warehouses so I know which IDs to use when checking inventory.
+
+Tool call:
+  name: list_warehouses
+  arguments: {}
+
+Tool result (summary to LLM):
+  - ok = true
+  - data =
+      - {id: 1, name: "Seattle Central Warehouse", ...}
+      - {id: 2, name: "New York Fulfillment Center", ...}
+      - {id: 3, name: "Dallas Regional Hub", ...}
+      - {id: 4, name: "Chicago Cold Storage", ...}
+
+Step 2 – Inspect inventory for product 1 across warehouses
+-----------------------------------------------------------
+
+Agent (thought): Now I will inspect the inventory for product 1 at each warehouse to find which has the most and which has the least stock.
+
+For each warehouse_id in [1, 2, 3, 4]:
+
+  Tool call:
+    name: check_inventory
+    arguments: {"warehouse_id": <id>, "product_id": 1}
+
+  Tool result (summary to LLM):
+    - ok = true or false
+    - If ok = true and data.inventory has an entry for product_id 1:
+        - I record {warehouse_id, quantity, reorder_threshold}.
+    - If ok = false with type "not_found":
+        - I treat quantity as 0 for that warehouse.
+
+Agent (internal reasoning):
+  - I collect a list such as:
+      - Seattle (1): quantity Q1
+      - New York (2): quantity Q2
+      - Dallas (3): quantity Q3
+      - Chicago (4): quantity Q4
+  - I then compute:
+      - most_stocked = argmax(Qi)
+      - least_stocked = argmin(Qi)
+
+Step 3 – Check feasibility of transferring 50 units
+---------------------------------------------------
+
+Agent: Before attempting the transfer, I must ensure that the most‑stocked warehouse actually has at least 50 units available.
+
+Agent (logic):
+  - If max_quantity < 50:
+      - I will not attempt the transfer and will instead explain that there is insufficient stock.
+  - Otherwise:
+      - I proceed with `transfer_stock` using product_id = 1, from_warehouse_id = most_stocked.id, to_warehouse_id = least_stocked.id, quantity = 50.
+
+Assuming the seed data gives sufficient stock (typical for this product in at least one warehouse), the condition is met and I proceed.
+
+Step 4 – Execute the transfer
+-----------------------------
+
+Agent: I will now instruct the MCP server to move 50 units of product 1 from the most‑stocked warehouse to the least‑stocked warehouse.
+
+Tool call:
+  name: transfer_stock
+  arguments:
+    {
+      "product_id": 1,
+      "from_warehouse_id": <most_stocked_id>,
+      "to_warehouse_id": <least_stocked_id>,
+      "quantity": 50
+    }
+
+Tool result (summary to LLM):
+  - ok = true
+  - data =
+      - product_id: 1
+      - from_warehouse: {id: <most_stocked_id>, name: "...", location: "...", capacity: ...}
+      - to_warehouse:   {id: <least_stocked_id>, name: "...", location: "...", capacity: ...}
+      - moved_quantity: 50
+
+If the tool had instead returned:
+  - ok = false
+  - error.type = "business_rule_violation"
+  - error.message = "Insufficient stock in source warehouse."
+  - error.details.requested_quantity and .available_quantity
+
+the agent would have explained that there is not enough stock to move 50 units and suggested a smaller quantity instead.
+
+Step 5 – Summarize before/after
+--------------------------------
+
+Agent (thought): To give you a useful answer, I will describe how the move changed stock levels.
+
+Agent (approximate explanation to user):
+
+Final Answer
+------------
+
+Agent: Based on the current inventory for product 1, here’s how I executed your request:
+
+1. I examined inventory for product 1 across all four warehouses (Seattle, New York, Dallas, Chicago) using `check_inventory`.
+2. The warehouse with the most stock for product 1 was `<Most‑Stocked Warehouse>` with approximately `<Qmax>` units, and the least‑stocked warehouse was `<Least‑Stocked Warehouse>` with `<Qmin>` units.
+3. Since `<Most‑Stocked Warehouse>` had at least 50 units available, I called:
+
+   - `transfer_stock(product_id=1, from_warehouse_id=<Most‑Stocked ID>, to_warehouse_id=<Least‑Stocked ID>, quantity=50)`
+
+4. The MCP server confirmed the transfer with `ok=true`, recording that 50 units of product 1 were moved from `<Most‑Stocked Warehouse>` to `<Least‑Stocked Warehouse>`.
+
+Conceptually, that means:
+
+- `<Most‑Stocked Warehouse>` now holds `<Qmax - 50>` units of product 1.
+- `<Least‑Stocked Warehouse>` now holds `<Qmin + 50>` units of product 1.
+
+If you’d like, I can run another pass of `check_inventory` to show the exact post‑transfer quantities per warehouse or adjust the quantity if you prefer a different balance.

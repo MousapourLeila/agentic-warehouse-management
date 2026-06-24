@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY scripts ./scripts
+
+RUN pip install --no-cache-dir -e .
+
+RUN python scripts/seed_database.py
+
+ENV LLM_PROVIDER=mock
+ENV PYTHONUNBUFFERED=1
+
+CMD ["warehouse-orchestrator"]

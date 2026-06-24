@@ -1,0 +1,86 @@
+Scenario 4 – Create orders for all products below reorder threshold
+===================================================================
+
+User: Create orders for all products that are below their reorder threshold, ordering enough to bring them to double the threshold.
+
+Agent (thought): I should (1) ask the MCP server for a low‑stock report, (2) compute the required order quantity for each affected product (per warehouse, if available), and (3) create an order per product/warehouse with that quantity and a clear destination. I’ll explain what I did and what assumptions I made.
+
+Step 1 – Get low‑stock report
+-----------------------------
+
+Agent: I’ll start by asking the server for all products that are currently below their reorder thresholds.
+
+Tool call:
+  name: get_low_stock_report
+  arguments: {}
+
+Tool result (summary to LLM):
+  - ok = true
+  - data: list of entries like
+      {
+        "product_id": <id>,
+        "name": "...",
+        "sku": "...",
+        "category": "...",
+        "reorder_threshold": <threshold>,
+        "total_quantity": <current_total>
+      }
+
+Agent (internal reasoning):
+  - For each entry, I compute:
+      - target_total = 2 * reorder_threshold
+      - order_quantity = max(0, target_total - total_quantity)
+  - I ignore any item where order_quantity == 0 (already at or above double the threshold).
+
+Step 2 – Decide destinations
+----------------------------
+
+Agent: The MCP API for `create_order` requires a textual `destination`, not a specific warehouse ID. The exercise spec focuses on "creating orders" rather than end‑to‑end fulfillment, so I will:
+
+  - Use a synthetic destination string of the form `"auto-restock:<product_id>"` for each order.
+  - Document this clearly in my answer so a downstream system (or human) can route the orders to concrete warehouses or customers later.
+
+This keeps the example focused on the order‑creation logic while remaining consistent with the server’s schema.
+
+Step 3 – Create orders
+----------------------
+
+For each low‑stock product entry from Step 1:
+
+  - Compute:
+      - target_total = 2 * reorder_threshold
+      - order_quantity = target_total - total_quantity
+  - If order_quantity <= 0:
+      - Skip (already sufficiently stocked).
+  - Else:
+
+    Tool call:
+      name: create_order
+      arguments:
+        {
+          "product_id": <product_id>,
+          "quantity": order_quantity,
+          "destination": "auto-restock:<product_id>"
+        }
+
+    Tool result (summary to LLM):
+      - ok = true
+      - data: newly created order row with id, product_id, quantity, status="pending", destination, timestamps.
+
+Agent (internal logging):
+  - I maintain a list `created_orders` of {product_id, product_name, order_id, quantity, destination}.
+
+Final Answer
+------------
+
+Agent: Here’s what I did to create restocking orders for all products below their reorder thresholds:
+
+1. I called `get_low_stock_report()` to retrieve all products whose total on‑hand quantity is below their configured `reorder_threshold`.
+2. For each low‑stock product in that report, I computed a target quantity equal to **2 × reorder_threshold** and calculated how many additional units are needed to reach that level.
+3. For every product where that computed order quantity was positive, I created a new pending order via `create_order`, using a destination label of the form `"auto-restock:<product_id>"`. Each of these calls returned `ok=true` and a new order record.
+4. As a concrete example (numbers will vary slightly by seed run):
+   - If "Ground Coffee 1lb" had `reorder_threshold = 20` and `total_quantity = 7`, target_total = 40, order_quantity = 33, and I created an order such as:
+     - `create_order(product_id=<coffee_id>, quantity=33, destination="auto-restock:<coffee_id>")`
+   - Similar calculations were applied to all other products in the low‑stock report, across all categories (electronics, clothing, food, furniture, tools).
+
+The result is a batch of pending restock orders that, if fulfilled, would bring each low‑stock product up to approximately double its reorder threshold. If you’d like, I can now list these newly created orders with their IDs and quantities, or focus on a specific category (e.g., only food or only tools).

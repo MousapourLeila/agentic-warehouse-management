@@ -1,0 +1,11 @@
+id: "04"
+name: Restock low stock workflow
+category: multi_step
+request: "Check all warehouses for low-stock items, then create restocking orders for everything below threshold."
+expected_tools:
+  - get_low_stock_report
+  - create_order
+expected_behavior: Inventory analysis followed by fulfillment orders.
+expected_status: pass
+optimal_tool_calls: 4
+expects_error_recovery: false
