@@ -282,37 +282,65 @@ class LLMClient:
         }
 
     def _chat_mock(self, *, messages: Iterable[Mapping[str, Any]]) -> Mapping[str, Any]:
-        """Offline mock backend with deterministic JSON output."""
-        # Use the last user message (if any) to echo something meaningful.
+        """Offline mock backend with context-aware deterministic JSON."""
         last_user = ""
+        system_hint = ""
         for m in messages:
-            if m.get("role") == "user":
-                last_user = m.get("content", "")
+            role = m.get("role", "")
+            content = str(m.get("content", ""))
+            if role == "system":
+                system_hint += content
+            if role == "user":
+                last_user = content
 
-        fake_answer = (
-            "This is a mocked response from the LLM. "
-            "No real model was called. "
-            f"You asked: {last_user!r}"
-        )
+        combined = (system_hint + "\n" + last_user).lower()
+        content: str
+
+        if "routing classifier" in combined or "classify" in combined and "workflow" in combined:
+            workflow = "unknown"
+            intent = "unknown"
+            if "low stock" in combined and "restock" in combined:
+                workflow, intent = "restock_low_stock", "mixed"
+            elif "pending order" in combined:
+                workflow, intent = "process_pending_orders", "fulfillment"
+            elif "operations report" in combined or "utilization" in combined:
+                workflow, intent = "operations_report", "reporting"
+            elif "rebalance" in combined:
+                workflow, intent = "rebalance_inventory", "inventory"
+            elif "low stock" in combined or "inventory" in combined:
+                workflow, intent = "simple_inventory", "inventory"
+            elif "order" in combined or "shipment" in combined:
+                workflow, intent = "simple_fulfillment", "fulfillment"
+            elif "report" in combined:
+                workflow, intent = "simple_reporting", "reporting"
+            content = (
+                '{"intent": "' + intent + '", "workflow": "' + workflow
+                + '", "confidence": 0.9, "notes": "mock triage"}'
+            )
+        elif "warehouse analytics planner" in combined or '"plan"' in combined:
+            content = (
+                '{"reasoning":"mock plan","plan":["list_warehouses",'
+                '"get_warehouse_summaries","get_low_stock_reports","aggregate"]}'
+            )
+        elif "warehouse analyst" in combined or "senior warehouse operations" in combined:
+            content = (
+                "Mock summary: warehouse operations were analyzed using available "
+                "inventory and fulfillment data. Key metrics and low-stock items are included."
+            )
+        else:
+            fake_answer = (
+                "Mock response for: "
+                + last_user[:200].replace('"', "'")
+            )
+            content = '{"final_answer": "' + fake_answer + '"}'
 
         log_event(
             logger,
             event="llm_mock_response",
-            details={"answer_preview": fake_answer[:120]},
+            details={"answer_preview": content[:120]},
         )
 
-        return {
-            "choices": [
-                {
-                    "message": {
-                        # The agent expects a JSON control object here.
-                        "content": '{"final_answer": '
-                        + repr(fake_answer)
-                        + "}",
-                    }
-                }
-            ]
-        }
+        return {"choices": [{"message": {"content": content}}]}
 
     def _chat_local(
         self, *, messages: Iterable[Mapping[str, Any]], _preview: str = ""

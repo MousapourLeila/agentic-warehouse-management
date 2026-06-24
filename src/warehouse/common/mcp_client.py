@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Mapping
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from warehouse.config import get_mcp_server_command
+from warehouse.config import get_mcp_server_command, mcp_subprocess_env
 from warehouse.common.logging import get_logger, log_event
 
 
@@ -41,7 +41,7 @@ class WarehouseMCPClient:
             return
 
         command, args = get_mcp_server_command()
-        env = {**os.environ}
+        env = mcp_subprocess_env()
         log_event(
             logger,
             event="mcp_connect",
