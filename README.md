@@ -31,8 +31,8 @@ See [docs/architecture.md](docs/architecture.md) for detailed design and [docs/d
 ### Installation
 
 ```bash
-git clone https://github.com/<your-org>/agentic-wearhouse-management.git
-cd agentic-wearhouse-management
+git clone https://github.com/<your-org>/agentic-warehouse-management.git
+cd agentic-warehouse-management
 
 python -m venv .venv
 # Windows
@@ -122,7 +122,7 @@ Copy `.env.example` for a full list.
 ## Project Structure
 
 ```
-agentic-wearhouse-management/
+agentic-warehouse-management/
 ├── src/warehouse/
 │   ├── common/           # LLM client, logging, MCP client
 │   ├── mcp_server/       # MCP tools, services, SQLite access
