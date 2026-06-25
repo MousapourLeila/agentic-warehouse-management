@@ -3,25 +3,18 @@
 from __future__ import annotations
 
 import sqlite3
-import sys
-from pathlib import Path
 
 import pytest
 
-_REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_REPO / "src"))
-
-from warehouse.mcp_server import services  # noqa: E402
-from warehouse.mcp_server.schemas import CreateOrderRequest, TransferStockRequest  # noqa: E402
+from app.config import get_db_path, reset_settings
+from app.schemas import CreateOrderRequest, TransferStockRequest
+from app.services import warehouse as services
 
 
 @pytest.fixture
 def db_conn(tmp_path, monkeypatch):
     db_file = tmp_path / "test.db"
     monkeypatch.setenv("WAREHOUSE_DB_PATH", str(db_file))
-
-    from warehouse.config import get_db_path, reset_settings
-
     reset_settings()
 
     conn = sqlite3.connect(get_db_path())

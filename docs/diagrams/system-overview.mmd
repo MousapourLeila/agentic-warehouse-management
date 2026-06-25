@@ -3,11 +3,12 @@ graph TB
         User[User / API Client]
         CLI_Agent[warehouse-agent CLI]
         CLI_Orch[warehouse-orchestrator CLI]
+        API[warehouse-api<br/>FastAPI :8080]
         Eval[warehouse-eval Harness]
     end
 
     subgraph Intelligence
-        LLM[LLM Provider<br/>Gemini / OpenAI / Local / Mock]
+        LLM[LLM Provider<br/>Gemini / Vertex / OpenAI / Local / Mock]
         Agent[Single Agent<br/>Plan → Execute → Aggregate]
         Orch[Multi-Agent Orchestrator<br/>LangGraph StateGraph]
         Triage[Triage Agent]
@@ -19,15 +20,17 @@ graph TB
     subgraph DataLayer
         MCPClient[MCP Client<br/>stdio transport]
         MCPServer[MCP Server<br/>FastMCP + 10 tools]
-        DB[(SQLite<br/>warehouse.db)]
+        DB[(SQLite local<br/>PostgreSQL on GCP)]
     end
 
     User --> CLI_Agent
     User --> CLI_Orch
-    Eval --> CLI_Orch
+    User --> API
+    Eval --> Orch
 
     CLI_Agent --> Agent
     CLI_Orch --> Orch
+    API --> Orch
 
     Agent --> LLM
     Orch --> LLM

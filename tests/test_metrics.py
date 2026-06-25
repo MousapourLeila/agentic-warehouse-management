@@ -1,6 +1,6 @@
 """Unit tests for evaluation metrics."""
 
-from warehouse.evaluation.metrics import (
+from evaluation.metrics import (
     aggregate_metrics,
     score_efficiency,
     score_error_recovery,

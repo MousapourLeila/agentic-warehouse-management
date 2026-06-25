@@ -1,0 +1,11 @@
+﻿steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - build
+      - '-f'
+      - deployment/docker/Dockerfile.cloudrun
+      - '-t'
+      - europe-west2-docker.pkg.dev/agentic-warehouse-management/warehouse/orchestrator:demo1
+      - '.'
+images:
+  - europe-west2-docker.pkg.dev/agentic-warehouse-management/warehouse/orchestrator:demo1

@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/
+*.db
+.git/
+terraform/.terraform/
+terraform/*.tfstate*
+examples/orchestrator/trace-*.jsonl
+src/warehouse/evaluation/results/evaluation-*

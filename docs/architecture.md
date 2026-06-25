@@ -7,17 +7,19 @@ This document describes the system design for the agentic warehouse management p
 The platform follows a layered architecture:
 
 ```
-User ↔ Agent Layer ↔ MCP Client ↔ MCP Server ↔ SQLite
-              ↓
-         LLM Provider
+User ↔ CLI / FastAPI ↔ Agent Layer ↔ MCP Client ↔ MCP Server ↔ SQLite | PostgreSQL
+                              ↓
+                         LLM Provider
 ```
 
 | Layer | Responsibility |
 |-------|----------------|
-| **MCP Server** | Persistence, validation, business rules, tool surface |
+| **MCP Server** | Thin tool adapter; delegates validation and business rules to `app/schemas` + `app/services` |
 | **Agents** | Reasoning, planning, orchestration, natural-language responses |
 | **LLM Provider** | Classification, planning, and aggregation (abstracted behind `LLMClient`) |
 | **Evaluation** | Offline quality measurement with deterministic metrics + LLM-as-judge |
+
+Entry points: `warehouse-agent` (single-agent CLI), `warehouse-orchestrator` (multi-agent CLI), `warehouse-api` (FastAPI on Cloud Run / local), `warehouse-eval` (batch harness).
 
 Transport between agents and the data layer uses MCP over **stdio** — agents spawn the MCP server as a subprocess with no network configuration.
 
@@ -25,7 +27,9 @@ Transport between agents and the data layer uses MCP over **stdio** — agents s
 
 ### Storage
 
-SQLite provides zero-admin, transactional storage suitable for single-node deployments. The database path is configurable via `WAREHOUSE_DB_PATH`.
+**Local:** SQLite via `WAREHOUSE_DB_PATH` (default `data/warehouse.db`).
+
+**GCP / production:** PostgreSQL when `DATABASE_URL` is set (`app.persistence.db` auto-selects the backend). Cloud Run mounts Cloud SQL via unix socket; the MCP tool surface is unchanged.
 
 ### Schema
 
@@ -64,7 +68,7 @@ Error types include `invalid_input`, `not_found`, and `business_rule_violation`.
 
 ## Single Agent
 
-The single-agent assistant (`warehouse.agent`) implements a **plan → execute → aggregate** LangGraph:
+The single-agent assistant (`app.core.single_agent`) implements a **plan → execute → aggregate** LangGraph:
 
 1. **Plan** — LLM produces a multi-step plan from a fixed vocabulary (`list_warehouses`, `get_warehouse_summaries`, etc.)
 2. **Execute** — Each step invokes MCP tools with retries and structured logging
@@ -74,14 +78,18 @@ Session memory preserves recent turns and prior collected data for follow-up que
 
 ## Multi-Agent Orchestrator
 
-The orchestrator (`warehouse.orchestrator`) routes complex requests through specialized agents:
+The orchestrator (`app.core.multi_agent`) routes complex requests through specialized agents:
 
-| Agent | Role | Primary Tools |
-|-------|------|---------------|
+| Agent | Role | Tools invoked in code |
+|-------|------|----------------------|
 | **Triage** | Intent and workflow classification (LLM-only) | — |
-| **Inventory** | Stock monitoring, transfers, rebalance planning | `get_low_stock_report`, `transfer_stock`, `check_inventory` |
-| **Fulfillment** | Orders and shipments | `create_order`, `record_shipment`, `update_order_status` |
-| **Reporting** | Analytics and utilization | `get_warehouse_summary`, `list_warehouses` |
+| **Inventory** | Low-stock analysis, rebalance *planning* (placeholder), warehouse overview | `get_low_stock_report`; fallback: `list_warehouses`, `get_warehouse_summary` |
+| **Fulfillment** | Restock orders, pending-order processing | `create_order`; `process_pending_orders`: `list_warehouses`, `update_order_status`, `record_shipment` |
+| **Reporting** | Operations / utilization reports | `list_warehouses`, `get_warehouse_summary` |
+
+`transfer_stock` exists on the MCP server but is **not** called by any orchestrator agent today. Rebalance workflows produce a placeholder plan and rely on the aggregate LLM to explain next steps.
+
+`process_pending_orders` only executes `update_order_status` / `record_shipment` when numeric order IDs appear in the user request (there is no `list_orders` MCP tool). `simple_fulfillment` workflows are intentionally no-ops in the fulfillment agent; the aggregate step carries the response.
 
 ### Shared State
 
@@ -98,10 +106,16 @@ The orchestrator (`warehouse.orchestrator`) routes complex requests through spec
 Workflow-driven conditional edges prevent circular routing:
 
 ```
-START → triage → inventory | fulfillment | reporting → aggregate → END
+START → triage → (specialist agent[s]) → aggregate → END
 ```
 
-Multi-step workflows (e.g., `restock_low_stock`) chain agents: inventory → fulfillment → aggregate.
+| Workflow | Route |
+|----------|-------|
+| `restock_low_stock` | triage → inventory → fulfillment → aggregate |
+| `process_pending_orders` | triage → fulfillment → aggregate |
+| `operations_report` | triage → reporting → aggregate |
+| `rebalance_inventory` | triage → inventory → reporting → aggregate |
+| Intent fallback (`simple_*` / unknown) | triage → inventory \| fulfillment \| reporting → aggregate |
 
 ### Safety
 
@@ -111,11 +125,12 @@ Multi-step workflows (e.g., `restock_low_stock`) chain agents: inventory → ful
 
 ## LLM Abstraction
 
-`LLMClient` in `warehouse.common` provides a unified `chat()` interface across:
+`LLMClient` in `app.integrations` provides a unified `chat()` interface across:
 
 | Provider | Use Case |
 |----------|----------|
-| `gemini` | Default; Google Generative AI with rate-limit retry |
+| `gemini` | Default; Google AI Studio API key (`GEMINI_API_KEY`) |
+| `vertex` | Vertex AI Gemini on GCP (ADC / service account; used on Cloud Run) |
 | `openai` | OpenAI chat completions |
 | `local` | HTTP endpoint (Ollama proxy in `services/local_llm/`) |
 | `mock` | Deterministic offline responses for CI and demos |
@@ -132,13 +147,13 @@ The evaluation harness runs batch scenarios against the orchestrator and scores:
 - **Error recovery** — Graceful handling of invalid operations
 - **LLM-as-judge** — Relevance, correctness, completeness, safety (1–5)
 
-Scenarios are defined in YAML under `src/warehouse/evaluation/test_scenarios/`. See [evaluation.md](evaluation.md) for details.
+Scenarios are defined in YAML under `evaluation/scenarios/`. See [evaluation.md](evaluation.md) for details.
 
 ## Observability
 
-- JSON-structured logs via `warehouse.common.logging`
-- Per-request orchestrator traces in `examples/orchestrator/`
-- Evaluation reports in `src/warehouse/evaluation/results/`
+- JSON-structured logs via `app.integrations.logging`
+- Per-request orchestrator traces from `warehouse-orchestrator` CLI (default `examples/orchestrator/trace-<id>.jsonl`, override with `WAREHOUSE_TRACES_DIR`)
+- Evaluation reports in `evaluation/results/`
 
 ## Diagrams
 
@@ -148,14 +163,30 @@ Scenarios are defined in YAML under `src/warehouse/evaluation/test_scenarios/`. 
 | MCP server | [diagrams/mcp-server.mmd](diagrams/mcp-server.mmd) |
 | Single agent | [diagrams/single-agent.mmd](diagrams/single-agent.mmd) |
 | Multi-agent sequence | [diagrams/multi-agent.mmd](diagrams/multi-agent.mmd) |
+| GCP deployment | [diagrams/gcp-deployment.mmd](diagrams/gcp-deployment.mmd) |
 
 Render Mermaid diagrams in GitHub, VS Code, or [mermaid.live](https://mermaid.live).
+
+## Google Cloud Deployment
+
+See **[docs/gcp-demo.md](gcp-demo.md)** and **[docs/technology-choices.md](technology-choices.md)**.
+
+### Data model on GCP
+
+| Layer | Technology | Used by |
+|-------|------------|---------|
+| Operational DB | Cloud SQL PostgreSQL | All MCP tools (same schema as local SQLite) |
+| Deployment | **One** Cloud Run container | FastAPI + orchestrator + MCP subprocess |
+
+### Target GCP diagram
+
+See [diagrams/gcp-deployment.mmd](diagrams/gcp-deployment.mmd) (also inlined in [gcp-demo.md](gcp-demo.md)).
 
 ## Deployment Considerations
 
 For production deployments beyond this reference implementation:
 
-- Replace SQLite with PostgreSQL and add connection pooling
+- Add PostgreSQL connection pooling (Cloud SQL is already supported via `DATABASE_URL`)
 - Front MCP with authenticated HTTP/SSE transport or an API gateway
 - Externalize traces to Langfuse, Datadog, or CloudWatch
 - Add rate limiting and cost controls on LLM calls

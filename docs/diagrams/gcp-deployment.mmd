@@ -1,0 +1,14 @@
+graph TB
+    User[User / curl] --> CRService[Cloud Run service]
+    subgraph Container[Cloud Run container]
+        API[FastAPI :8080]
+        Orch[Orchestrator]
+        MCP[MCP server subprocess]
+        API --> Orch --> MCP
+    end
+    CRService --> Container
+    Orch --> VAI[Vertex AI Gemini]
+    MCP --> SQL[(Cloud SQL PostgreSQL)]
+    TF[Terraform] -.-> SQL
+    TF -.-> CRService
+    TF -.-> AR[Artifact Registry]

@@ -12,17 +12,22 @@ sequenceDiagram
     T-->>O: intent, workflow, confidence
 
     alt restock_low_stock
-        O->>I: Low-stock analysis
+        O->>I: Low-stock analysis + restock plan
         I->>M: get_low_stock_report
         O->>F: Create restock orders
         F->>M: create_order
+    else process_pending_orders
+        O->>F: Process orders (when IDs present)
+        F->>M: list_warehouses
+        F->>M: update_order_status, record_shipment
     else operations_report
         O->>R: Generate report
-        R->>M: get_warehouse_summary
+        R->>M: list_warehouses, get_warehouse_summary
     else rebalance_inventory
-        O->>I: Rebalance plan
-        I->>M: transfer_stock
-        O->>R: Before/after report
+        O->>I: Rebalance snapshot + placeholder plan
+        I->>M: get_low_stock_report
+        O->>R: Utilization report
+        R->>M: list_warehouses, get_warehouse_summary
     end
 
     O->>O: Aggregate (LLM summary)

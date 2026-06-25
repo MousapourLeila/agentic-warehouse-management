@@ -14,12 +14,12 @@ LLM_PROVIDER=openai OPENAI_API_KEY=... warehouse-eval
 
 Output:
 - Console summary report
-- `src/warehouse/evaluation/results/evaluation-<timestamp>.txt`
-- `src/warehouse/evaluation/results/evaluation-<timestamp>.json`
+- `evaluation/results/evaluation-<timestamp>.txt`
+- `evaluation/results/evaluation-<timestamp>.json`
 
 ## Scenario Format
 
-Scenarios are YAML files in `test_scenarios/`:
+Scenarios are YAML files in `evaluation/scenarios/`:
 
 ```yaml
 id: "01"
@@ -89,9 +89,15 @@ LLM-as-Judge Scores (avg):
 
 ## Extending Scenarios
 
-1. Add a YAML file to `test_scenarios/`
+1. Add a YAML file to `evaluation/scenarios/`
 2. Define `expected_tools` based on the minimal correct plan
 3. Set `optimal_tool_calls` for efficiency scoring
 4. Use `expected_status: error_handled` for failure scenarios
 
 The harness runs scenarios sequentially against a shared MCP session and database state. For isolated per-scenario state, seed the database before each run or use separate DB fixtures.
+
+**Note:** Some scenarios expect tools the orchestrator does not invoke today:
+- `07_rebalance` and `09_over_transfer` expect `transfer_stock` (rebalance is planning-only; no agent calls `transfer_stock`).
+- `06_operations_report` expects `get_low_stock_report`, but the reporting agent only calls `list_warehouses` and `get_warehouse_summary`.
+
+Those scenarios may score poorly until agent logic is extended.

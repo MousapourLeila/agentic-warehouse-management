@@ -46,15 +46,16 @@ local-llm = [
 ]
 
 [project.scripts]
-warehouse-mcp = "warehouse.mcp_server:run"
-warehouse-agent = "warehouse.agent.cli:main"
-warehouse-orchestrator = "warehouse.orchestrator.cli:main"
-warehouse-api = "warehouse.api.main:main"
-warehouse-eval = "warehouse.evaluation.harness:main"
-warehouse-seed = "warehouse.evaluation.seed_entry:main"
+warehouse-mcp = "mcp_server:run"
+warehouse-agent = "app.core.single_agent.cli:main"
+warehouse-orchestrator = "app.core.multi_agent.cli:main"
+warehouse-api = "app.api.main:main"
+warehouse-eval = "evaluation.harness:main"
+warehouse-seed = "app.persistence.seed:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "."]
+include = ["app*", "mcp_server*", "evaluation*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

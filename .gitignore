@@ -15,9 +15,9 @@ data/
 *.db-journal
 
 # Evaluation output
-src/warehouse/evaluation/results/*.json
-src/warehouse/evaluation/results/*.txt
-!src/warehouse/evaluation/results/.gitkeep
+evaluation/results/*.json
+evaluation/results/*.txt
+!evaluation/results/.gitkeep
 
 # IDE
 .idea/

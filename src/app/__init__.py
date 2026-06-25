@@ -1,0 +1,1 @@
+"""Warehouse application package."""

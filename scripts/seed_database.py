@@ -8,7 +8,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT / "src"))
 
-from warehouse.config import get_db_path, get_data_dir
+from app.config import get_db_path, get_data_dir
 
 
 DB_PATH = get_db_path()
